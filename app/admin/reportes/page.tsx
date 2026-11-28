@@ -35,6 +35,34 @@ export default function Reportes() {
       setVista({ url: URL.createObjectURL(await r.blob()), nombre })
     } catch { setMsg('No se pudo generar el PDF') } finally { setGenerando('') }
   }
+  // Descarga masiva: un PDF por club, todos juntos en un ZIP (se piden de a 3 para no saturar)
+  const [zip, setZip] = useState<{ hechos: number; total: number } | null>(null)
+  async function zipTodos() {
+    const lista = Array.from(new Map(equipos.map((e) => [e.id, e])).values()).sort((a, b) => a.nombre.localeCompare(b.nombre))
+    if (!lista.length || !window.confirm(`Se generarán ${lista.length} PDF (uno por club${dinero ? ', con su cuenta' : ', sin la cuenta'}) y se descargarán en un ZIP. Puede tardar un par de minutos. ¿Continuar?`)) return
+    setMsg(''); setZip({ hechos: 0, total: lista.length })
+    const { default: JSZip } = await import('jszip')
+    const z = new JSZip(), fallos: string[] = []
+    const limpio = (n: string) => n.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim()
+    let i = 0, hechos = 0
+    const trabajador = async () => {
+      while (i < lista.length) {
+        const e = lista[i++]
+        try {
+          const r = await fetch(`/api/admin/reportes?tipo=club&torneoId=${tid}&equipo=${e.id}&dinero=${dinero ? 1 : 0}`)
+          if (!r.ok || !(r.headers.get('content-type') || '').includes('pdf')) throw new Error()
+          z.file(`informe-${limpio(e.nombre)}.pdf`, await r.arrayBuffer())
+        } catch { fallos.push(e.nombre) }
+        setZip({ hechos: ++hechos, total: lista.length })
+      }
+    }
+    await Promise.all([trabajador(), trabajador(), trabajador()])
+    const blob = await z.generateAsync({ type: 'blob' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `informes-por-club-${new Date().toISOString().slice(0, 10)}.zip`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    setZip(null)
+    setMsg(fallos.length ? `ZIP descargado con ${lista.length - fallos.length} PDF. No se pudieron generar: ${fallos.join(', ')} (inténtalos uno por uno).` : `✔ ZIP descargado: ${lista.length} PDF, uno por club.`)
+  }
   const cerrar = () => { if (vista) URL.revokeObjectURL(vista.url); setVista(null) }
 
   return (
@@ -63,6 +91,8 @@ export default function Reportes() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={dinero} onChange={(e) => setDinero(e.target.checked)} /> Incluir cuenta del club (inscripción, garantía, carnets, multas y pagos)</label>
             <button className={btn} disabled={!!generando || !club} onClick={() => generar('club', `informe-${equipos.find((e) => e.id === club)?.nombre || 'club'}.pdf`, `&equipo=${club}&dinero=${dinero ? 1 : 0}`)}>{generando === 'club' ? 'Generando…' : 'Informe de este club'}</button>
             <button className={btn2} disabled={!!generando || !tid} onClick={() => generar('clubes', 'informes-todos-los-clubes.pdf', `&dinero=${dinero ? 1 : 0}`)}>{generando === 'clubes' ? 'Generando…' : '📚 Todos los clubes (una hoja por club)'}</button>
+            <button className={btn2 + ' !bg-blue-700 hover:!bg-blue-600'} disabled={!!generando || !tid || !!zip} onClick={zipTodos}>{zip ? `Generando ${zip.hechos} de ${zip.total}…` : '📦 Todos los clubes en ZIP (un PDF por club)'}</button>
+            {zip && <div className="w-full h-2 bg-slate-700 rounded-full overflow-hidden mt-1"><div className="h-full bg-blue-500 transition-all" style={{ width: `${Math.round((zip.hechos / zip.total) * 100)}%` }} /></div>}
           </div>
         </section>
 
