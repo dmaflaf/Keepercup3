@@ -34,5 +34,5 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     eventos: real.filter((e) => ['gol', 'gol_penal', 'autogol', 'amarilla', 'doble_amarilla', 'roja'].includes(e.tipo)),
     cambios: real.filter((e) => e.tipo === 'entra' || e.tipo === 'sale'),
     alineaciones: { local: alineacion(p.localId), visitante: alineacion(p.visitanteId) },
-  }, { headers: { 'Cache-Control': 'public, s-maxage=10, stale-while-revalidate=30' } })
+  }, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } })
 }

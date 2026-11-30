@@ -57,7 +57,8 @@ export default function Planilla() {
     setRol(r.rol)
     setCola((c) => { if (!c.length) setSnap(r.snapshot); return c })
   }, [id])
-  useEffect(() => { traer(); const t = setInterval(traer, 8000); return () => clearInterval(t) }, [traer])
+  // Refresco cada 8 s solo con la pantalla visible (con el iPad apagado no consume)
+  useEffect(() => { traer(); const t = setInterval(() => { if (document.visibilityState === 'visible') traer() }, 8000); const v = () => { if (document.visibilityState === 'visible') traer() }; document.addEventListener('visibilitychange', v); return () => { clearInterval(t); document.removeEventListener('visibilitychange', v) } }, [traer])
 
   // Envío de lo pendiente: en orden, y se reintenta solo cuando vuelve la señal
   const enviar = useCallback(async () => {

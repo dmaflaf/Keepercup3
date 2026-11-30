@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
         ...resto,
         sanciones: sancionesOut,
       },
-      { headers: { 'Cache-Control': 'public, s-maxage=10, stale-while-revalidate=30' } }
+      { headers: { 'Cache-Control': 'public, s-maxage=20, stale-while-revalidate=60' } }
     )
   } catch {
     return NextResponse.json({ ok: false, message: 'No disponible' }, { status: 503 })

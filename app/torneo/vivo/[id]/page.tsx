@@ -31,15 +31,17 @@ export default function Vivo() {
   const [lado, setLado] = useState<'local' | 'visitante'>('local')
 
   useEffect(() => {
-    let vivo = true
+    let vivo = true, d0 = false
     const traer = async () => {
-      const r = await fetch(`/api/torneo/vivo/${id}`, { cache: 'no-store' }).then((x) => x.json()).catch(() => null)
+      if (document.visibilityState !== 'visible' && d0) return
+      d0 = true
+      const r = await fetch(`/api/torneo/vivo/${id}`).then((x) => x.json()).catch(() => null)
       if (!vivo || !r) return
       if (!r.ok) { setError(r.message || 'No disponible'); return }
       setSalto(r.servidor - Date.now()); setD(r)
     }
     traer()
-    const t = setInterval(traer, 4000)
+    const t = setInterval(traer, 5000)
     const c = setInterval(() => setAhora(Date.now()), 500)
     return () => { vivo = false; clearInterval(t); clearInterval(c) }
   }, [id])

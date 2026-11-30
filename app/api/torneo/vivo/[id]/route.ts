@@ -62,5 +62,5 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     alineaciones: { local: alineacion(p.localId), visitante: alineacion(p.visitanteId) },
     estadisticas: { local: est(p.localId), visitante: est(p.visitanteId) },
     eventos: eventos.filter((e) => !e.tipo.startsWith('tanda') && e.tipo !== 'titular' && e.tipo !== 'falta').map((e) => ({ tipo: e.tipo, teamId: e.teamId, minuto: e.minuto, periodo: e.periodo, ...(nombre(e.playerId) || {}) })),
-  }, { headers: { 'Cache-Control': 'no-store' } })
+  }, { headers: { 'Cache-Control': 'public, s-maxage=3, stale-while-revalidate=10' } })
 }

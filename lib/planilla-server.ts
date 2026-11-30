@@ -1,7 +1,6 @@
 import { prisma } from '@/lib/db'
-import { cargarTorneo } from '@/lib/torneo-data'
 import { marcadorDesdeEventos } from '@/lib/torneo'
-import { bloqueoSuspension, suspendidosEn } from '@/lib/suspension'
+import { bloqueoSuspension, suspendidosDelPartido } from '@/lib/suspension'
 import { juegaPara, refuerzosAprobados } from '@/lib/fichaje'
 import { enCancha, jugaron, cambiosHechos, Op, Periodo, SnapshotP, TIPOS_JUEGO, transicion } from '@/lib/planilla'
 
@@ -10,15 +9,14 @@ export interface ResultadoOp { id: string; ok: boolean; message?: string }
 export async function cargarSnapshot(partidoId: string): Promise<SnapshotP | null> {
   const p = await prisma.partido.findUnique({ where: { id: partidoId } })
   if (!p) return null
-  const [torneo, equipos, eventos, jug, d] = await Promise.all([
+  const [torneo, equipos, eventos, jug, susp] = await Promise.all([
     prisma.torneo.findUnique({ where: { id: p.torneoId } }),
     prisma.team.findMany({ where: { id: { in: [p.localId, p.visitanteId] } }, select: { id: true, name: true } }),
     prisma.evento.findMany({ where: { partidoId }, orderBy: [{ createdAt: 'asc' }] }),
     prisma.player.findMany({ where: { teamId: { in: [p.localId, p.visitanteId] } }, orderBy: [{ number: 'asc' }, { lastName: 'asc' }], select: { id: true, firstName: true, lastName: true, number: true, position: true, teamId: true } }),
-    cargarTorneo(p.torneoId),
+    suspendidosDelPartido(p.torneoId, p.id),
   ])
   const nombre = new Map(equipos.map((t) => [t.id, t.name]))
-  const susp = d ? suspendidosEn(d, p.id) : new Map<string, number>()
   const fase = await prisma.fase.findUnique({ where: { id: p.faseId }, select: { tipo: true } })
   // Fase Final: los Fichajes de Oro aprobados aparecen en la planilla de su club destino
   if (fase?.tipo === 'eliminatoria') {

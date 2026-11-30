@@ -39,5 +39,5 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     posicion: fila, grupo,
     partidos: propios.map((p) => ({ id: p.id, jornada: p.jornada, fecha: p.fecha, hora: p.hora, escenario: p.escenario, estado: p.estado, local: p.local, visitante: p.visitante, golesLocal: p.golesLocal, golesVisitante: p.golesVisitante, esLocal: p.localId === club.id })),
     plantel: plantel.map((p) => ({ id: p.id, nombre: `${p.firstName} ${p.lastName}`, numero: p.number, posicion: p.position, goles: gol.get(p.id) || 0, amarillas: am.get(p.id) || 0, rojas: ro.get(p.id) || 0, partidos: pj.get(p.id) || 0, suspendido: susp.get(p.id) || 0 })),
-  }, { headers: { 'Cache-Control': 'public, s-maxage=10, stale-while-revalidate=30' } })
+  }, { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } })
 }

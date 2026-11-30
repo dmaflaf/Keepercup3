@@ -32,7 +32,7 @@ export default function TorneoPublico() {
     const t = TABS.find((x) => n(x) === n(q || ''))
     if (t) setTab(t)
   }, [])
-  useEffect(() => { cargar(); const t = setInterval(() => cargar(d?.torneo?.id), 10000); return () => clearInterval(t) }, [d?.torneo?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { cargar(); const t = setInterval(() => { if (document.visibilityState === 'visible') cargar(d?.torneo?.id) }, 20000); return () => clearInterval(t) }, [d?.torneo?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const botonCompartir = d ? <div><button onClick={() => compartir(d, tab, tab === 'Tablas' ? faseVisible(d, faseTabla)?.id : undefined, tab === 'Tablas' ? copaTabla : secGol)} style={{ margin: '0 0 14px', padding: '9px 14px', borderRadius: 8, border: '1px solid #2a3b55', background: '#0F223D', color: '#F3F6F8', fontWeight: 700, cursor: 'pointer' }}>📤 Descargar como imagen para compartir</button></div> : null
   const enVivo = (d?.partidos || []).filter((p) => p.estado !== 'finalizado' && p.estado !== 'suspendido' && p.periodo && ['t1', 'descanso', 't2', 'fin', 'et1', 'et2', 'penales'].includes(p.periodo))
