@@ -32,12 +32,13 @@ export default function Programacion() {
   const [clubes, setClubes] = useState<string[]>([])
   const [modal, setModal] = useState<'json' | 'fase' | null>(null)
   const [siguiente, setSiguiente] = useState(1)
+  const [faseFinal, setFaseFinal] = useState<{ copa: string; listos: number; creados: number; ronda: string | null }[]>([])
   const [editCfg, setEditCfg] = useState<{ estadios: string; inicio: string; v: string; s: string; d: string } | null>(null)
 
   const cargar = useCallback(async (id?: string) => {
     const r = await fetch('/api/admin/programacion' + (id ? `?torneoId=${id}` : ''), { cache: 'no-store' }).then((x) => x.json()).catch(() => null)
     if (!r?.ok) { setMsg(r?.message || 'No se pudo cargar (¿eres administrador?)'); return }
-    setTorneos(r.torneos); setPartidos(r.partidos); setGrupos(r.grupos); setCfg(r.config); setCerradas(r.cerradas || []); setDiasFecha(r.diasFecha || {}); setTid(r.torneoId || ''); setFases(r.fases || []); setClubes(r.clubes || []); setSiguiente(r.siguiente || 1)
+    setTorneos(r.torneos); setPartidos(r.partidos); setGrupos(r.grupos); setCfg(r.config); setCerradas(r.cerradas || []); setDiasFecha(r.diasFecha || {}); setTid(r.torneoId || ''); setFases(r.fases || []); setClubes(r.clubes || []); setSiguiente(r.siguiente || 1); setFaseFinal(r.faseFinal || [])
     setMsg(r.partidos.length ? '' : 'Este torneo todavía no tiene partidos.')
     if (r.partidos.length) setJornada((j) => (r.partidos.some((p: PartidoProg) => p.jornadaNum === j) ? j : r.partidos[0].jornadaNum))
   }, [])
@@ -111,8 +112,17 @@ export default function Programacion() {
         <h1 className="text-3xl font-bold mt-3 mb-1">🗓️ Programación de partidos</h1>
         <p className="text-slate-400 mb-4">Toca una casilla libre para asignarle un partido, o «Programar» en un partido pendiente. Avisa si un equipo ya juega a esa hora o repite día y horario.</p>
         {msg && <p className="text-slate-300 mb-4">{msg}</p>}
+        {faseFinal.some((f) => f.listos > 0) && (
+          <div className="rounded-xl p-4 mb-4 border-2 border-green-500 bg-green-900/30 flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[16rem]">
+              <p className="font-bold text-lg">🏆 Fase Final: hay partidos listos para crear</p>
+              <p className="text-sm text-slate-300">{faseFinal.filter((f) => f.listos > 0).map((f) => `${f.copa}: ${f.listos} (${(f.ronda || '').toLowerCase()})`).join(' · ')}. Créalos con los cruces del reglamento y aparecerán aquí para programarlos.</p>
+            </div>
+            <Link href="/admin/fase-final" className="px-4 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-semibold text-sm">Ir a crear los partidos →</Link>
+          </div>)}
         {tid && <div className="flex flex-wrap gap-2 mb-4">
           <button className={btn} onClick={() => setModal('fase')}>➕ Adicionar fase</button>
+          <Link href="/admin/fase-final" className={btn + ' !bg-green-700 hover:!bg-green-600'}>🏆 Fase Final (cuartos, semis, final)</Link>
           <button className={btn + ' !bg-slate-600 hover:!bg-slate-500'} onClick={() => setModal('json')}>📤 Subir JSON</button>
           {fases.length > 0 && <span className="text-xs text-slate-400 self-center">Fases: {fases.map((f) => `${f.nombre}${f.fechas.length ? ` (F${f.fechas[0]}${f.fechas.length > 1 ? `–${f.fechas[f.fechas.length - 1]}` : ''})` : ''}`).join('  |  ')}</span>}
         </div>}

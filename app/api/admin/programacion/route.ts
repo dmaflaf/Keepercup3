@@ -6,6 +6,7 @@ import { leerDatos, planificar, primeraFecha } from '@/lib/fases-prog'
 import { aplicarPlan, deshacerUltima, diasNuevos, estadoTorneo, guardarRespaldo } from '@/lib/fases-db'
 import { desdeSorteo, esSorteo } from '@/lib/sorteo-f2'
 import { cargarTorneo } from '@/lib/torneo-data'
+import { planFaseFinal } from '@/lib/fase-final'
 
 export const dynamic = 'force-dynamic'
 const falla = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status })
@@ -35,13 +36,25 @@ export async function GET(req: NextRequest) {
   if (!id) return NextResponse.json({ ok: true, torneos, partidos: [], config: await leerConfig(), grupos: [], cerradas: [] })
   const [partidos, fases] = await Promise.all([
     prisma.partido.findMany({ where: { torneoId: id }, orderBy: [{ jornadaNum: 'asc' }, { fecha: 'asc' }, { hora: 'asc' }] }),
-    prisma.fase.findMany({ where: { torneoId: id }, select: { id: true } }),
+    prisma.fase.findMany({ where: { torneoId: id }, select: { id: true, nombre: true, tipo: true } }),
   ])
   const grupos = await prisma.grupo.findMany({ where: { faseId: { in: fases.map((f) => f.id) } }, orderBy: [{ orden: 'asc' }] })
   const miembros = await prisma.grupoEquipo.findMany({ where: { grupoId: { in: grupos.map((g) => g.id) } } })
   const equipos = await prisma.team.findMany({ where: { id: { in: Array.from(new Set([...miembros.map((m) => m.teamId), ...partidos.flatMap((p) => [p.localId, p.visitanteId])])) } }, select: { id: true, name: true } })
   const nombre = new Map(equipos.map((t) => [t.id, t.name]))
   const gnombre = new Map(grupos.map((g) => [g.id, g.nombre]))
+  // Fase Final (eliminatoria): sus partidos no tienen grupo; se agrupan por su fase («Copa Oro · Fase Final») para filtrar y dar color
+  const elim = fases.filter((f) => f.tipo === 'eliminatoria')
+  const fnombre = new Map(fases.map((f) => [f.id, f.nombre]))
+  const gruposElim = elim.map((f) => {
+    const ids = Array.from(new Set(partidos.filter((p) => p.faseId === f.id).flatMap((p) => [p.localId, p.visitanteId])))
+    return { id: f.id, nombre: f.nombre, equipos: ids.map((t) => ({ id: t, nombre: nombre.get(t) || '?' })) }
+  }).filter((g) => g.equipos.length)
+  // Cruces de la Fase Final listos para crear (con la herramienta «Fase Final»)
+  const faseFinal = (await Promise.all(['Copa Oro', 'Copa Plata'].map(async (copa) => {
+    const pl = await planFaseFinal(id, copa)
+    return 'error' in pl ? null : { copa, listos: pl.crear.length, creados: pl.hechos.length, ronda: pl.crear[0]?.ronda || null }
+  }))).filter(Boolean)
   // Fases con su tabla (para «Adicionar fase»: llenar grupos con los puestos o armar cruces)
   const d = await cargarTorneo(id)
   const fasesInfo = (d?.fases || []).map((f) => ({
@@ -52,8 +65,9 @@ export async function GET(req: NextRequest) {
   }))
   return NextResponse.json({
     ok: true, torneos, torneoId: id, fases: fasesInfo, siguiente: primeraFecha(null, (d?.fases || []).map((f) => ({ id: f.id, orden: f.orden })), partidos.filter((p) => p.faseId === d?.fases[0]?.id)), clubes: (await prisma.team.findMany({ select: { name: true }, orderBy: { name: 'asc' } })).map((t) => t.name), config: await leerConfig(), cerradas: await cerradas(id), diasFecha: await diasFecha(id),
-    grupos: grupos.map((g) => ({ id: g.id, nombre: g.nombre, equipos: miembros.filter((m) => m.grupoId === g.id).map((m) => ({ id: m.teamId, nombre: nombre.get(m.teamId) || '?' })) })),
-    partidos: partidos.map((p) => ({ id: p.id, jornada: p.jornada, jornadaNum: p.jornadaNum, jornadaJuego: p.jornadaJuego, grupo: p.grupoId ? gnombre.get(p.grupoId) || null : null, localId: p.localId, visitanteId: p.visitanteId, local: nombre.get(p.localId) || '?', visitante: nombre.get(p.visitanteId) || '?', fecha: p.fecha, hora: p.hora, escenario: p.escenario, estado: p.estado, golesLocal: p.golesLocal, golesVisitante: p.golesVisitante })),
+    faseFinal,
+    grupos: [...grupos.map((g) => ({ id: g.id, nombre: g.nombre, equipos: miembros.filter((m) => m.grupoId === g.id).map((m) => ({ id: m.teamId, nombre: nombre.get(m.teamId) || '?' })) })), ...gruposElim],
+    partidos: partidos.map((p) => ({ id: p.id, jornada: p.jornada, jornadaNum: p.jornadaNum, jornadaJuego: p.jornadaJuego, grupo: p.grupoId ? gnombre.get(p.grupoId) || null : elim.some((f) => f.id === p.faseId) ? fnombre.get(p.faseId) || null : null, localId: p.localId, visitanteId: p.visitanteId, local: nombre.get(p.localId) || '?', visitante: nombre.get(p.visitanteId) || '?', fecha: p.fecha, hora: p.hora, escenario: p.escenario, estado: p.estado, golesLocal: p.golesLocal, golesVisitante: p.golesVisitante })),
   })
 }
 
