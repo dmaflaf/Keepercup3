@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   if (b.accion === 'config') {
     const c: Record<string, unknown> = {}
     if (typeof b.abierta === 'boolean') c.abierta = b.abierta
-    for (const k of ['minPartidos', 'hastaFecha']) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isInteger(n) || n < 1 || n > 60) return falla(`Valor inválido para ${k}`); c[k] = n }
+    for (const [k, max] of [['cupos', 5], ['hastaFecha', 60]] as const) if (b[k] !== undefined) { const n = Number(b[k]); if (!Number.isInteger(n) || n < 1 || n > max) return falla(`Valor inválido para ${k}`); c[k] = n }
     await guardarCfgFichaje(c)
     return NextResponse.json({ ok: true })
   }

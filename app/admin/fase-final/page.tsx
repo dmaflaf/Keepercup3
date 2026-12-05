@@ -59,15 +59,15 @@ export default function FaseFinal() {
 }
 
 interface Ped { id: string; estado: string; motivo: string | null; pedidoPor: string; fecha: string; club: string; origen: string; partidos: number; jugador: string; numero: number | null; posicion: string | null; goles: number | null }
-interface DatF { cfg: { abierta: boolean; minPartidos: number; hastaFecha: number } | null; copasListas: string[]; clasificados: { teamId: string; nombre: string; copa: string }[]; eliminados: number; elegibles: number; listaElegibles: { playerId: string; nombre: string; origen: string; partidos: number }[]; pedidos: Ped[] }
+interface DatF { cfg: { abierta: boolean; cupos: number; hastaFecha: number } | null; copasListas: string[]; clasificados: { teamId: string; nombre: string; copa: string }[]; eliminados: number; elegibles: number; listaElegibles: { playerId: string; nombre: string; origen: string; partidos: number }[]; pedidos: Ped[] }
 
 function FichajeOro() {
   const [d, setD] = useState<DatF | null>(null)
-  const [min, setMin] = useState(''); const [hasta, setHasta] = useState('')
+  const [cup, setCup] = useState('')
   const [asig, setAsig] = useState({ teamId: '', playerId: '' })
   const cargar = useCallback(async () => {
     const r = await fetch('/api/admin/fichaje', { cache: 'no-store' }).then((x) => x.json()).catch(() => null)
-    if (r?.ok && r.cfg) { setD(r); setMin(String(r.cfg.minPartidos)); setHasta(String(r.cfg.hastaFecha)) }
+    if (r?.ok && r.cfg) { setD(r); setCup(String(r.cfg.cupos)) }
   }, [])
   useEffect(() => { cargar() }, [cargar])
   async function post(b: Record<string, unknown>, pregunta?: string) {
@@ -77,18 +77,17 @@ function FichajeOro() {
   }
   if (!d?.cfg) return null
   const pend = d.pedidos.filter((p) => p.estado === 'pendiente')
-  const conFichaje = new Set(d.pedidos.filter((p) => p.estado !== 'rechazado').map((p) => p.club))
+  const usados = new Map<string, number>(); d.pedidos.filter((p) => p.estado !== 'rechazado').forEach((p) => usados.set(p.club, (usados.get(p.club) || 0) + 1))
   return (
     <div className="bg-slate-800 border-2 border-yellow-600 rounded-xl p-5 mb-5">
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <h2 className="text-xl font-bold">⭐ Fichaje de Oro {d.cfg.abierta ? <span className="text-sm text-green-300">· ABIERTO</span> : <span className="text-sm text-slate-400">· cerrado</span>}</h2>
         <button className={`ml-auto px-4 py-2 rounded-lg font-semibold text-sm ${d.cfg.abierta ? 'bg-slate-600 hover:bg-slate-500' : 'bg-yellow-500 hover:bg-yellow-400 text-black'}`} onClick={() => post({ accion: 'config', abierta: !d.cfg!.abierta }, d.cfg!.abierta ? '¿Cerrar el Fichaje de Oro? Los DT ya no podrán pedir.' : '¿Abrir el Fichaje de Oro? Los DT de los clubes clasificados podrán pedir su refuerzo desde su portal.')}>{d.cfg.abierta ? 'Cerrar' : 'Abrir para los DT'}</button>
       </div>
-      <p className="text-sm text-slate-300">Cada club clasificado a cuartos pide desde su Portal del DT <b>un</b> jugador de un club eliminado en la Fase 2 (de cualquier copa). Tú apruebas: revisa que sea barrial o amateur (no profesional, futsal ni extranjero). Aprobado, el jugador aparece en la planilla de su club nuevo solo en la Fase Final; su historial sigue con su club de origen. Gratis y sin cambios.</p>
+      <p className="text-sm text-slate-300">Cada club clasificado a cuartos pide desde su Portal del DT <b>hasta {d.cfg.cupos}</b> jugadores de los clubes eliminados en la Fase 2 (de cualquier copa). Todos son elegibles: solo carnet habilitado y sin sanción pendiente. Tú apruebas: revisa que sea barrial o amateur (no profesional, futsal ni extranjero). Aprobado, el jugador aparece en la planilla de su club nuevo solo en la Fase Final; su historial sigue con su club de origen. Gratis y sin cambios.</p>
       <div className="flex flex-wrap gap-3 items-end mt-3 text-sm">
-        <label className="text-xs">Mínimo de partidos jugados<input type="number" min={1} className="block mt-1 w-24 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg" value={min} onChange={(e) => setMin(e.target.value)} /></label>
-        <label className="text-xs">Contando hasta la Fecha<input type="number" min={1} className="block mt-1 w-24 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
-        <button className="px-3 py-2 bg-slate-600 hover:bg-slate-500 rounded-lg disabled:opacity-40" disabled={min === String(d.cfg.minPartidos) && hasta === String(d.cfg.hastaFecha)} onClick={() => post({ accion: 'config', minPartidos: Number(min), hastaFecha: Number(hasta) })}>Guardar</button>
+        <label className="text-xs">Refuerzos por club<input type="number" min={1} max={5} className="block mt-1 w-24 px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg" value={cup} onChange={(e) => setCup(e.target.value)} /></label>
+        <button className="px-3 py-2 bg-slate-600 hover:bg-slate-500 rounded-lg disabled:opacity-40" disabled={cup === String(d.cfg.cupos)} onClick={() => post({ accion: 'config', cupos: Number(cup) })}>Guardar</button>
         <span className="text-slate-400">{d.copasListas.length ? `${d.clasificados.length} clubes pueden fichar · ${d.elegibles} jugadores elegibles de ${d.eliminados} clubes eliminados` : 'Se calcula cuando termine la Fase 2 (los 4 grupos de cada copa).'}</span>
       </div>
       {pend.length > 0 && <p className="mt-4 font-semibold text-yellow-300">⏳ Por aprobar ({pend.length})</p>}
@@ -104,7 +103,7 @@ function FichajeOro() {
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-slate-400">Asignar directamente (si un DT no tiene acceso al portal)</summary>
           <div className="flex flex-wrap gap-2 mt-2">
-            <select className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg" value={asig.teamId} onChange={(e) => setAsig({ ...asig, teamId: e.target.value })}><option value="">— Club que ficha —</option>{d.clasificados.filter((c) => !conFichaje.has(c.nombre)).map((c) => <option key={c.teamId} value={c.teamId}>{c.nombre} ({c.copa})</option>)}</select>
+            <select className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg" value={asig.teamId} onChange={(e) => setAsig({ ...asig, teamId: e.target.value })}><option value="">— Club que ficha —</option>{d.clasificados.filter((c) => (usados.get(c.nombre) || 0) < d.cfg!.cupos).map((c) => <option key={c.teamId} value={c.teamId}>{c.nombre} ({c.copa})</option>)}</select>
             <select className="px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg flex-1 min-w-[14rem]" value={asig.playerId} onChange={(e) => setAsig({ ...asig, playerId: e.target.value })}><option value="">— Jugador elegible —</option>{d.listaElegibles.map((x) => <option key={x.playerId} value={x.playerId}>{x.nombre} · {x.origen} · {x.partidos} PJ</option>)}</select>
             <button className="px-3 py-2 bg-yellow-500 text-black font-semibold rounded-lg disabled:opacity-40" disabled={!asig.teamId || !asig.playerId} onClick={() => post({ accion: 'asignar', ...asig }, '¿Asignar y aprobar este Fichaje de Oro?')}>Asignar</button>
           </div>

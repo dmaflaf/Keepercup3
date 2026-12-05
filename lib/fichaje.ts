@@ -1,22 +1,23 @@
 // Fichaje de Oro: quién puede fichar, a quién y con qué condiciones.
-//  - Ficha: un club CLASIFICADO a cuartos (de cualquier copa). Uno por club, sin cambios.
-//  - Fichado: jugador de un club ELIMINADO en la Fase 2 (de cualquier copa), habilitado, sin sanción pendiente, con al menos
-//    N partidos jugados (por defecto 3) contando hasta la Fecha X (por defecto 10). Cada jugador, para un solo club.
+//  - Ficha: un club CLASIFICADO a cuartos (de cualquier copa). Hasta `cupos` refuerzos por club (por defecto 2), sin cambios.
+//  - Fichado: cualquier jugador habilitado de un club ELIMINADO en la Fase 2 (de cualquier copa), sin sanción pendiente.
+//    No se exige un mínimo de partidos (los PJ hasta la Fecha X solo se muestran). Cada jugador, para un solo club.
 //  - El jugador NO cambia de club: el fichaje solo lo agrega a la planilla del club destino en la Fase Final.
 import { prisma } from '@/lib/db'
 import { cargarTorneo } from '@/lib/torneo-data'
 import { cargarMultas } from '@/lib/multas-data'
 import { construirLlaves } from '@/lib/llaves'
 
-export interface CfgFichaje { abierta: boolean; minPartidos: number; hastaFecha: number }
+export interface CfgFichaje { abierta: boolean; cupos: number; hastaFecha: number }
 const CLAVE = 'fichaje:config'
 export async function leerCfgFichaje(): Promise<CfgFichaje> {
   const a = await prisma.ajuste.findUnique({ where: { key: CLAVE } })
   let v: Partial<CfgFichaje> = {}; try { v = a ? JSON.parse(a.value) : {} } catch { v = {} }
-  return { abierta: !!v.abierta, minPartidos: Number(v.minPartidos) > 0 ? Number(v.minPartidos) : 3, hastaFecha: Number(v.hastaFecha) > 0 ? Number(v.hastaFecha) : 10 }
+  return { abierta: !!v.abierta, cupos: Number(v.cupos) > 0 ? Number(v.cupos) : 2, hastaFecha: Number(v.hastaFecha) > 0 ? Number(v.hastaFecha) : 10 }
 }
 export async function guardarCfgFichaje(c: Partial<CfgFichaje>) {
-  const v = JSON.stringify({ ...(await leerCfgFichaje()), ...c })
+  const { abierta, cupos, hastaFecha } = { ...(await leerCfgFichaje()), ...c }
+  const v = JSON.stringify({ abierta, cupos, hastaFecha })
   await prisma.ajuste.upsert({ where: { key: CLAVE }, create: { key: CLAVE, value: v }, update: { value: v } })
 }
 
@@ -65,8 +66,8 @@ export async function estadoFichaje(torneoId?: string): Promise<EstadoFichaje | 
     select: { id: true, firstName: true, lastName: true, number: true, position: true, teamId: true, images: { where: { kind: 'selfie' }, select: { id: true } } },
   })
   const elegibles: Elegible[] = jug
-    .filter((j) => (jugados.get(j.id)?.size || 0) >= cfg.minPartidos && !suspendidos.has(j.id))
-    .map((j) => ({ playerId: j.id, nombre: `${j.firstName} ${j.lastName}`.trim(), numero: j.number, posicion: j.position, origenId: j.teamId, origen: elim.get(j.teamId)!.nombre, copa: elim.get(j.teamId)!.copa, partidos: jugados.get(j.id)!.size, goles: goles.get(j.id) || 0, amarillas: am.get(j.id) || 0, rojas: ro.get(j.id) || 0, tieneFoto: j.images.length > 0 }))
+    .filter((j) => !suspendidos.has(j.id))
+    .map((j) => ({ playerId: j.id, nombre: `${j.firstName} ${j.lastName}`.trim(), numero: j.number, posicion: j.position, origenId: j.teamId, origen: elim.get(j.teamId)!.nombre, copa: elim.get(j.teamId)!.copa, partidos: jugados.get(j.id)?.size || 0, goles: goles.get(j.id) || 0, amarillas: am.get(j.id) || 0, rojas: ro.get(j.id) || 0, tieneFoto: j.images.length > 0 }))
     .sort((a, b) => b.partidos - a.partidos || b.goles - a.goles || a.nombre.localeCompare(b.nombre))
   const tomados = new Map(pedidos.map((p) => [p.playerId, { teamId: p.teamId, estado: p.estado }]))
   return { torneoId: torneo.id, cfg, clasificados, eliminados, copasListas, elegibles, tomados }
@@ -104,8 +105,8 @@ export async function pedirFichaje(teamId: string, playerId: string, por: 'dt' |
   if (!e) return { ok: false, message: 'No hay torneo.' }
   if (por === 'dt' && !e.cfg.abierta) return { ok: false, message: 'El Fichaje de Oro no está abierto.' }
   if (!e.clasificados.some((c) => c.teamId === teamId)) return { ok: false, message: 'Solo los clubes clasificados a cuartos pueden hacer el Fichaje de Oro.' }
-  const ya = await prisma.fichajeOro.findFirst({ where: { torneoId: e.torneoId, teamId, estado: { in: ['pendiente', 'aprobado'] } } })
-  if (ya) return { ok: false, message: ya.estado === 'aprobado' ? 'Tu club ya tiene su Fichaje de Oro.' : 'Tu club ya tiene un pedido pendiente.' }
+  const ya = await prisma.fichajeOro.count({ where: { torneoId: e.torneoId, teamId, estado: { in: ['pendiente', 'aprobado'] } } })
+  if (ya >= e.cfg.cupos) return { ok: false, message: `Tu club ya usó sus ${e.cfg.cupos} Fichajes de Oro (aprobados o pendientes).` }
   const el = e.elegibles.find((x) => x.playerId === playerId)
   if (!el) return { ok: false, message: 'Ese jugador no cumple las condiciones del Fichaje de Oro.' }
   if (e.tomados.has(playerId)) return { ok: false, message: 'Otro club ya pidió a ese jugador.' }

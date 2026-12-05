@@ -12,8 +12,8 @@ interface Datos {
   solicitudes: { id: string; texto: string; estado: string; respuesta: string | null; fecha: string }[]
   numeros: { modo: 'todos' | 'sinNumero' | 'ninguno'; grabados: string | null }
   fichaje: {
-    abierta: boolean; puede: boolean; minPartidos: number; hastaFecha: number; copasListas: string[]
-    mio: { estado: string; motivo: string | null; jugador: string; numero: number | null; posicion: string | null; origen: string; partidos: number; playerId: string } | null
+    abierta: boolean; puede: boolean; cupos: number; usados: number; hastaFecha: number; copasListas: string[]
+    mios: { estado: string; motivo: string | null; jugador: string; numero: number | null; posicion: string | null; origen: string; partidos: number; playerId: string }[]
     elegibles: { playerId: string; nombre: string; numero: number | null; posicion: string | null; origen: string; copa: string; partidos: number; goles: number; amarillas: number; rojas: number; tieneFoto: boolean }[]
   } | null
   equipo: {
@@ -106,10 +106,10 @@ export default function PortalDT({ params }: { params: { token: string } }) {
         </nav>
 
         {tab === 'inicio' && <>
-        {d.fichaje?.abierta && d.fichaje.puede && (!d.fichaje.mio || d.fichaje.mio.estado === 'rechazado') && (
+        {d.fichaje?.abierta && d.fichaje.puede && d.fichaje.usados < d.fichaje.cupos && (
           <button onClick={() => setTab('fichaje')} className="w-full text-left rounded-2xl p-4 mb-4 bg-gradient-to-r from-[#f5c542] to-[#e0a92a] text-[#0b1733]">
             <p className="font-black text-lg">⭐ Fichaje de Oro abierto</p>
-            <p className="text-sm">Refuerza tu club para la Fase Final con un jugador de los clubes eliminados. Toca aquí →</p>
+            <p className="text-sm">Refuerza tu club para la Fase Final con hasta {d.fichaje.cupos} jugadores de los clubes eliminados{d.fichaje.usados ? ` (te queda${d.fichaje.cupos - d.fichaje.usados === 1 ? '' : 'n'} ${d.fichaje.cupos - d.fichaje.usados})` : ''}. Toca aquí →</p>
           </button>)}
         {pideNumeros && (
           <button onClick={() => setTab('nomina')} className="w-full text-left bg-[#f5c542] text-[#0b1733] rounded-2xl p-4 mb-4">
@@ -292,29 +292,30 @@ function Fichaje({ t, f, post, listo }: { t: string; f: NonNullable<Datos['ficha
   const posiciones = Array.from(new Set(f.elegibles.map((x) => x.posicion).filter(Boolean))) as string[]
   const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const lista = f.elegibles.filter((x) => (!pos || x.posicion === pos) && (!q || norm(`${x.nombre} ${x.origen}`).includes(norm(q))))
-  const m = f.mio
+  const libres = f.cupos - f.usados
   async function pedir(x: (typeof f.elegibles)[number]) {
-    if (!window.confirm(`¿Pedir a ${x.nombre} (${x.origen}) como tu Fichaje de Oro?\n\nSolo puedes pedir UNO y, una vez aprobado, no hay cambios.`)) return
+    if (!window.confirm(`¿Pedir a ${x.nombre} (${x.origen}) como Fichaje de Oro?\n\nTu club puede tener hasta ${f.cupos} (te ${libres === 1 ? 'queda 1' : `quedan ${libres}`}). Una vez aprobado, no hay cambios.`)) return
     setOcupado(true); const r = await post({ accion: 'fichaje', playerId: x.playerId }); setOcupado(false)
     if (!r.ok) setMsg(r.message || 'No se pudo'); else listo()
   }
   return (<>
     <section className="rounded-2xl p-4 mb-4 border-2 border-[#f5c542] bg-[#13254a]">
       <h2 className="text-xl font-black text-[#f5c542]">⭐ Fichaje de Oro</h2>
-      <p className="text-sm text-slate-300 mt-1">Desde cuartos de final, cada club clasificado puede reforzarse con <b>un jugador</b> de un club eliminado en la Fase 2 (de cualquier copa). Requisitos: haber jugado al menos <b>{f.minPartidos} partidos</b> con su club (hasta la Fecha {f.hastaFecha}), carnet habilitado y sin sanciones pendientes. Ser jugador barrial o amateur (no profesional, futsal ni extranjero): lo verifica la organización al aprobar.</p>
+      <p className="text-sm text-slate-300 mt-1">Desde cuartos de final, cada club clasificado puede reforzarse con <b>hasta {f.cupos} jugadores</b> de los clubes eliminados en la Fase 2 (de cualquier copa). Todos los jugadores de esos clubes son elegibles: solo se pide carnet habilitado y no tener sanciones pendientes. Ser jugador barrial o amateur (no profesional, futsal ni extranjero): lo verifica la organización al aprobar.</p>
     </section>
-    {m && (
-      <section className={`rounded-2xl p-4 mb-4 border ${m.estado === 'aprobado' ? 'bg-green-900/40 border-green-600' : m.estado === 'rechazado' ? 'bg-red-900/30 border-red-600' : 'bg-yellow-900/30 border-yellow-600'}`}>
-        <p className="text-xs uppercase tracking-wider text-slate-300">{m.estado === 'aprobado' ? '✔ Tu Fichaje de Oro' : m.estado === 'rechazado' ? '✖ Pedido rechazado' : '⏳ Pedido enviado: esperando a la organización'}</p>
+    {f.mios.map((m, i) => (
+      <section key={i} className={`rounded-2xl p-4 mb-4 border ${m.estado === 'aprobado' ? 'bg-green-900/40 border-green-600' : m.estado === 'rechazado' ? 'bg-red-900/30 border-red-600' : 'bg-yellow-900/30 border-yellow-600'}`}>
+        <p className="text-xs uppercase tracking-wider text-slate-300">{m.estado === 'aprobado' ? '✔ Fichaje de Oro aprobado' : m.estado === 'rechazado' ? '✖ Pedido rechazado' : '⏳ Pedido enviado: esperando a la organización'}</p>
         <div className="flex items-center gap-3 mt-2">
           <FotoF t={t} id={m.playerId} nombre={m.jugador} />
           <div><p className="font-bold text-lg leading-tight">{m.numero != null ? `#${m.numero} ` : ''}{m.jugador}</p><p className="text-sm text-slate-300">{m.posicion || ''}{m.posicion ? ' · ' : ''}viene de {m.origen} · {m.partidos} partidos</p></div>
         </div>
         {m.estado === 'rechazado' && m.motivo && <p className="text-sm text-red-200 mt-2">Motivo: {m.motivo}</p>}
         {m.estado === 'aprobado' && <p className="text-sm text-green-200 mt-2">Ya puede jugar con tu club desde cuartos de final: aparece en tu planilla.</p>}
-      </section>)}
+      </section>))}
     {!f.puede && <p className="text-sm text-slate-300 bg-[#13254a] rounded-2xl p-4">{f.copasListas.length ? 'El Fichaje de Oro es solo para los clubes clasificados a cuartos de final.' : 'Se habilita cuando termine la Fase 2 y se conozcan los clasificados.'}</p>}
-    {f.puede && !f.abierta && (!m || m.estado === 'rechazado') && <p className="text-sm text-slate-300 bg-[#13254a] rounded-2xl p-4">El Fichaje de Oro todavía no está abierto. Te avisaremos.</p>}
+    {f.puede && f.usados > 0 && <p className="text-sm text-slate-300 mb-3">Llevas {f.usados} de {f.cupos} Fichajes de Oro{libres > 0 ? ` · puedes pedir ${libres} más` : ' · ya completaste tus cupos'}.</p>}
+    {f.puede && !f.abierta && libres > 0 && <p className="text-sm text-slate-300 bg-[#13254a] rounded-2xl p-4">El Fichaje de Oro todavía no está abierto. Te avisaremos.</p>}
     {f.elegibles.length > 0 && (
       <section className={card}>
         <h2 className={h2}>Jugadores disponibles ({lista.length})</h2>

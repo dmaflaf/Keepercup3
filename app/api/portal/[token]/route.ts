@@ -83,20 +83,18 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
     equipo = { tablas, resumen: res, goleadores: golClub, tarjetas: [...tj.values()].sort((a, b) => (b.rojas + b.dobles) - (a.rojas + a.dobles) || b.amarillas - a.amarillas), fairplay }
   }
   // Fichaje de Oro: solo se calcula si está abierto o el club ya tiene un pedido
-  const pedido = await prisma.fichajeOro.findFirst({ where: { teamId: club.id }, orderBy: { createdAt: 'desc' } })
+  const pedidos = await prisma.fichajeOro.findMany({ where: { teamId: club.id, ...(torneo ? { torneoId: torneo.id } : {}) }, orderBy: { createdAt: 'asc' } })
   let fichaje = null
   const ef = await estadoFichaje(torneo?.id)
-  if (ef && (ef.cfg.abierta || pedido)) {
+  if (ef && (ef.cfg.abierta || pedidos.length)) {
     const puede = ef.clasificados.some((c) => c.teamId === club.id)
-    let mio = null
-    if (pedido) {
-      const pj = await prisma.player.findUnique({ where: { id: pedido.playerId }, select: { firstName: true, lastName: true, number: true, position: true, team: { select: { name: true } } } })
-      mio = { estado: pedido.estado, motivo: pedido.motivo, jugador: pj ? `${pj.firstName} ${pj.lastName}`.trim() : '?', numero: pj?.number ?? null, posicion: pj?.position ?? null, origen: pj?.team.name || '?', partidos: pedido.partidos, playerId: pedido.playerId }
-    }
-    const vigente = mio && mio.estado !== 'rechazado'
+    const pjs = await prisma.player.findMany({ where: { id: { in: pedidos.map((p) => p.playerId) } }, select: { id: true, firstName: true, lastName: true, number: true, position: true, team: { select: { name: true } } } })
+    const pjm = new Map(pjs.map((j) => [j.id, j]))
+    const mios = pedidos.map((p) => { const pj = pjm.get(p.playerId); return { estado: p.estado, motivo: p.motivo, jugador: pj ? `${pj.firstName} ${pj.lastName}`.trim() : '?', numero: pj?.number ?? null, posicion: pj?.position ?? null, origen: pj?.team.name || '?', partidos: p.partidos, playerId: p.playerId } })
+    const usados = mios.filter((m) => m.estado !== 'rechazado').length
     fichaje = {
-      abierta: ef.cfg.abierta, puede, minPartidos: ef.cfg.minPartidos, hastaFecha: ef.cfg.hastaFecha, copasListas: ef.copasListas, mio,
-      elegibles: ef.cfg.abierta && puede && !vigente ? ef.elegibles.filter((x) => !ef.tomados.has(x.playerId)) : [],
+      abierta: ef.cfg.abierta, puede, cupos: ef.cfg.cupos, usados, hastaFecha: ef.cfg.hastaFecha, copasListas: ef.copasListas, mios,
+      elegibles: ef.cfg.abierta && puede && usados < ef.cfg.cupos ? ef.elegibles.filter((x) => !ef.tomados.has(x.playerId)) : [],
     }
   }
   return NextResponse.json({
