@@ -4,6 +4,7 @@ import { cargarTorneo } from '@/lib/torneo-data'
 import { estadisticasPorteros } from '@/lib/ficha'
 import { goleadores } from '@/lib/torneo'
 import { calcularSanciones } from '@/lib/sanciones'
+import { leerCfgFichaje } from '@/lib/fichaje'
 import { construirLlaves } from '@/lib/llaves'
 
 export const dynamic = 'force-dynamic'
@@ -102,12 +103,16 @@ export async function GET(req: NextRequest) {
     const llaves = construirLlaves(d.fases, partidos, d.nombreEquipo)
     // Fichajes de Oro aprobados, por copa del club que ficha
     const copaDe2 = new Map(llaves.flatMap((l) => l.cruces.filter((c) => c.id.startsWith('C')).flatMap((c) => [c.local, c.visitante]).filter(Boolean).map((e) => [e!.teamId, l.copa] as [string, string])))
-    const fo = await prisma.fichajeOro.findMany({ where: { torneoId: torneo.id, estado: 'aprobado' } })
+    const foTodos = await prisma.fichajeOro.findMany({ where: { torneoId: torneo.id, estado: { in: ['aprobado', 'pendiente'] } }, orderBy: { createdAt: 'asc' } })
+    const fo = foTodos.filter((f) => f.estado === 'aprobado')
     const fj = await prisma.player.findMany({ where: { id: { in: fo.map((f) => f.playerId) } }, select: { id: true, firstName: true, lastName: true, position: true } })
     const fjm = new Map(fj.map((j) => [j.id, j]))
     // Copa del club: la de su llave o, si su grupo no ha terminado, la de su grupo en la Fase 2
     for (const f of d.fases) for (const g of f.grupos) { const c = /\boro\b/i.test(g.nombre) ? 'Copa Oro' : /\bplata\b/i.test(g.nombre) ? 'Copa Plata' : null; if (c) for (const e of g.equipos) if (!copaDe2.has(e.id)) copaDe2.set(e.id, c) }
     const fichajes = fo.map((f) => ({ copa: copaDe2.get(f.teamId) || '', teamId: f.teamId, club: d.nombreEquipo.get(f.teamId) || '?', origen: d.nombreEquipo.get(f.origenId) || '?', jugador: `${fjm.get(f.playerId)?.firstName || ''} ${fjm.get(f.playerId)?.lastName || ''}`.trim(), posicion: fjm.get(f.playerId)?.position || null }))
+    // Todos los clubes en cuartos de cada copa, con cuántos pedidos tienen todavía en revisión (sin nombres)
+    const enRevision = new Map<string, number>(); foTodos.filter((f) => f.estado === 'pendiente').forEach((f) => enRevision.set(f.teamId, (enRevision.get(f.teamId) || 0) + 1))
+    const clasificadosFichaje = llaves.flatMap((l) => l.cruces.filter((c) => c.id.startsWith('C')).flatMap((c) => [c.local, c.visitante]).filter(Boolean).map((e) => ({ copa: l.copa, teamId: e!.teamId, club: d.nombreEquipo.get(e!.teamId) || '?', pendientes: enRevision.get(e!.teamId) || 0 })))
     const estadisticas = { porteros: porteros.slice(0, 10), minPorteros, minClub, masPartidos, ataque, defensa }
     return NextResponse.json(
       {
@@ -120,6 +125,8 @@ export async function GET(req: NextRequest) {
         goleadoresPor,
         llaves,
         fichajes,
+        clasificadosFichaje,
+        cuposFichaje: (await leerCfgFichaje()).cupos,
         ...resto,
         sanciones: sancionesOut,
       },
