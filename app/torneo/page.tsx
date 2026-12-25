@@ -42,7 +42,7 @@ export default function TorneoPublico() {
   const deHoy = finalizados.filter((p) => p.fecha === hoyEc)
   const ultimaFecha = Math.max(0, ...finalizados.map((p) => p.jornadaNum))
   const ultimos = (deHoy.length ? deHoy : finalizados.filter((p) => p.jornadaNum === ultimaFecha)).sort((a, b) => `${b.fecha || ''} ${b.hora || ''}`.localeCompare(`${a.fecha || ''} ${a.hora || ''}`))
-  const tituloUltimos = deHoy.length ? 'Resultados de hoy' : `Últimos resultados · ${finalizados.find((p) => p.jornadaNum === ultimaFecha)?.jornada || ''}`
+  const tituloUltimos = deHoy.length ? 'Resultados de hoy' : `Últimos resultados · ${etiquetaJornada(finalizados.filter((p) => p.jornadaNum === ultimaFecha))}`
   const fecha = (f: string | null) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Por definir')
 
   return (
@@ -113,14 +113,14 @@ export default function TorneoPublico() {
               return (<>
                 {nav}
                 <div style={card}>
-                  <h3 style={h3}>{ps[0]?.jornada} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 13 }}>· {ps.length} partidos jugados</span></h3>
-                  {ps.map((p) => (
-                    <a key={p.id} href={`/torneo/partido/${p.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 0', borderTop: '1px solid #1f3150', fontSize: 14, color: '#F3F6F8', textDecoration: 'none' }}>
+                  <h3 style={h3}>{etiquetaJornada(ps)} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 13 }}>· {ps.length} partidos jugados</span></h3>
+                  {ps.map((p) => (<div key={p.id}>{mixtoFinal(ps) && <RotuloRonda p={p} />}
+                    <a href={`/torneo/partido/${p.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 0', borderTop: '1px solid #1f3150', fontSize: 14, color: '#F3F6F8', textDecoration: 'none' }}>
                       <span style={{ flex: 1, textAlign: 'right', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>{p.local}<Escudo id={p.localId} nombre={p.local} tam={24} /></span>
                       <b style={{ minWidth: 64, textAlign: 'center', color: '#D9A93A', fontSize: 18 }}>{p.golesLocal} - {p.golesVisitante}</b>
                       <span style={{ flex: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}><Escudo id={p.visitanteId} nombre={p.visitante} tam={24} />{p.visitante}</span>
                       <span style={{ width: 96, color: '#93A4B8', fontSize: 12, textAlign: 'right' }}>{fecha(p.fecha)} ›</span>
-                    </a>
+                    </a></div>
                   ))}
                 </div>
               </>)
@@ -161,9 +161,9 @@ export default function TorneoPublico() {
               return (<>
                 {nav}
                 <div style={card}>
-                  <h3 style={h3}>{ps[0]?.jornada} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 13 }}>· {ps.filter((p) => p.estado === 'finalizado').length} de {ps.length} jugados</span></h3>
-                  {ps.map((p) => (
-                        <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderTop: '1px solid #1f3150', fontSize: 14 }}>
+                  <h3 style={h3}>{etiquetaJornada(ps)} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 13 }}>· {ps.filter((p) => p.estado === 'finalizado').length} de {ps.length} jugados</span></h3>
+                  {ps.map((p) => (<div key={p.id}>{mixtoFinal(ps) && <RotuloRonda p={p} />}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderTop: '1px solid #1f3150', fontSize: 14 }}>
                           <a href={`/torneo/club/${p.localId}`} style={{ flex: 1, textAlign: 'right', fontWeight: 600, color: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>{p.local}<Escudo id={p.localId} nombre={p.local} tam={24} /></a>
                           <span style={{ minWidth: 70, textAlign: 'center', fontWeight: 900, color: p.estado === 'finalizado' ? '#D9A93A' : '#93A4B8', fontSize: p.estado === 'finalizado' ? 18 : 13 }}>
                             {p.estado === 'suspendido'
@@ -174,7 +174,7 @@ export default function TorneoPublico() {
                           </span>
                           <a href={`/torneo/club/${p.visitanteId}`} style={{ flex: 1, fontWeight: 600, color: 'inherit', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}><Escudo id={p.visitanteId} nombre={p.visitante} tam={24} />{p.visitante}</a>
                           <span style={{ width: 120, color: '#93A4B8', fontSize: 12, textAlign: 'right' }}>{fecha(p.fecha)}{p.escenario ? ' · ' + p.escenario : ''}{p.estado === 'suspendido' ? ' · suspendido' : ''}{p.jornadaJuego && p.jornadaJuego !== p.jornadaNum && p.estado !== 'finalizado' ? <b style={{ color: '#fb923c' }}> · {p.jornadaJuego > p.jornadaNum ? 'diferido' : 'adelantado'} a la Fecha {p.jornadaJuego}</b> : ''}{p.estado === 'finalizado' && <> · <a href={`/torneo/partido/${p.id}`} style={{ color: '#D9A93A' }}>Detalle</a></>}</span>
-                        </div>
+                        </div></div>
                   ))}
                 </div>
               </>)
@@ -313,6 +313,14 @@ const fila: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 
 const boton = (activo: boolean, chico = false): React.CSSProperties => ({ padding: chico ? '7px 12px' : '9px 16px', borderRadius: 8, border: '1px solid ' + (activo ? '#D9A93A' : '#2a3b55'), background: activo ? '#D9A93A' : '#0F223D', color: activo ? '#1a1206' : '#F3F6F8', fontWeight: 800, fontSize: chico ? 13 : 15, cursor: 'pointer' })
 
 /** Botones de fase y de fecha. Devuelve la fase y la fecha elegidas (o las de por defecto) y los botones. */
+/** Nombre de una fecha: si en la misma fecha van la Final y el 3.er puesto, se llama «Finales». */
+function etiquetaJornada(ps: Partido[]) {
+  const js = Array.from(new Set(ps.map((p) => p.jornada).filter(Boolean)))
+  return js.length > 1 && js.some((j) => /^final$/i.test(j)) ? 'Finales' : js[0] || ''
+}
+const mixtoFinal = (ps: Partido[]) => etiquetaJornada(ps) === 'Finales'
+const RotuloRonda = ({ p }: { p: Partido }) => <div style={{ fontSize: 12, fontWeight: 800, color: '#D9A93A', paddingTop: 10 }}>{/^final$/i.test(p.jornada) ? '🏆 Gran Final' : /tercer/i.test(p.jornada) ? '🥉 Tercer y cuarto puesto' : p.jornada}</div>
+
 function elegir(d: Datos, lista: Partido[], sel: { fase: string; fecha: number | null }, set: (s: { fase: string; fecha: number | null }) => void, faseDefecto: string, fechaDefecto: (ps: Partido[]) => number) {
   const fases = d.fases.filter((f) => lista.some((p) => p.faseId === f.id))
   const fase = fases.find((f) => f.id === sel.fase)?.id || faseDefecto
@@ -325,7 +333,7 @@ function elegir(d: Datos, lista: Partido[], sel: { fase: string; fecha: number |
         {fases.map((f) => <button key={f.id} onClick={() => set({ fase: f.id, fecha: null })} style={boton(f.id === fase)}>{f.nombre}</button>)}
       </div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {fechas.map((j) => <button key={j} onClick={() => set({ fase, fecha: j })} style={boton(j === n, true)}>{deFase.find((p) => p.jornadaNum === j)?.jornada || `Fecha ${j}`}</button>)}
+        {fechas.map((j) => <button key={j} onClick={() => set({ fase, fecha: j })} style={boton(j === n, true)}>{etiquetaJornada(deFase.filter((p) => p.jornadaNum === j)) || `Fecha ${j}`}</button>)}
       </div>
     </div>
   )

@@ -639,6 +639,8 @@
     const todosJugados = fin.every((p) => p.estado === 'finalizado');
     el.innerHTML = `<section class="fin"><div class="fin-head"><span class="k">KEEPER CUP 3 · FASE FINAL</span><h2>${todosJugados ? 'Ya tenemos campeones' : '¡Llegamos a las Finales!'}</h2><p>${todosJugados ? 'Así terminaron las finales de la Copa Oro y la Copa Plata.' : 'Día, hora y estadio de los partidos que definen las copas. Si hay empate en la final: 2 tiempos extra de 15 minutos y penales.'}</p></div><div class="fin-copas">${copas}</div><a class="fin-cta" href="/torneo?tab=finales">Ver el cuadro completo de las finales ›</a></section>`;
   }
+  // Nombre de una fecha: Final + 3.er puesto en la misma fecha = «Finales»
+  const etiquetaJ = (ps) => { const js = [...new Set(ps.map((p) => p.jornada).filter(Boolean))]; return js.length > 1 && js.some((j) => /^final$/i.test(j)) ? 'Finales' : (js[0] || ''); };
   async function cargarCentro(){
     let d;
     try { d = await fetch('/api/torneo/publico', { cache: 'no-store' }).then((r) => r.json()); } catch { return; }
@@ -653,7 +655,7 @@
     const deHoy = fin.filter((p) => p.fecha === hoyEc());
     const ult = Math.max(0, ...fin.map((p) => p.jornadaNum));
     const lista = (deHoy.length ? deHoy : fin.filter((p) => p.jornadaNum === ult)).sort((a, b) => `${b.fecha || ''}${b.hora || ''}`.localeCompare(`${a.fecha || ''}${a.hora || ''}`));
-    const jorn = fin.find((p) => p.jornadaNum === ult)?.jornada || '';
+    const jorn = etiquetaJ(fin.filter((p) => p.jornadaNum === ult));
     document.getElementById('hubResTitulo').textContent = deHoy.length ? 'Partidos de hoy' : `Últimos partidos · ${jorn}`;
     document.getElementById('hubRes').innerHTML = lista.length ? lista.map((p) => `<a class="match" href="/torneo/partido/${p.id}"><span class="l">${esc(p.local)}</span><span class="s">${p.golesLocal}-${p.golesVisitante}</span><span class="v">${esc(p.visitante)}</span></a>`).join('') : '<p class="vacio">Todavía no hay partidos jugados.</p>';
     // Lead del encabezado
@@ -665,7 +667,7 @@
     const pl = pend.filter((p) => p.jornadaNum === prox).sort((a, b) => `${a.fecha || 'z'}${a.hora || ''}`.localeCompare(`${b.fecha || 'z'}${b.hora || ''}`));
     if (!pl.length) document.getElementById('hubProxBlock').style.display = 'none';
     else {
-      document.getElementById('hubProxTitulo').textContent = `Próxima jornada · ${pl[0].jornada}`;
+      document.getElementById('hubProxTitulo').textContent = `Próxima jornada · ${etiquetaJ(pl)}`;
       document.getElementById('hubProx').innerHTML = pl.map((p) => `<div class="match"><span class="l">${esc(p.local)}</span><span class="s h">${esc(p.hora || 'vs')}<small>${esc(diaCorto(p.fecha))}${p.escenario ? ' · ' + esc(p.escenario) : ''}</small></span><span class="v">${esc(p.visitante)}</span></div>`).join('');
     }
     // Grupos: top 4

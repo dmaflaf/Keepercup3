@@ -47,7 +47,7 @@ export default function Programacion() {
   const post = (b: Record<string, unknown>) => fetch('/api/admin/programacion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.json()).catch(() => ({ ok: false, message: 'Error de conexión' }))
   const jornadas = useMemo(() => Array.from(new Set(partidos.map((p) => juegaEn(p)))).sort((a, b) => a - b), [partidos])
   // Nombre de cada fecha: «Fecha 8» o el de la ronda («Cuartos de final»)
-  const nombreFecha = (j: number) => { const e = partidos.find((p) => p.jornadaNum === j && p.jornada && !/^fecha\s*\d+$/i.test(p.jornada))?.jornada; return e ? `${e} (F${j})` : `Fecha ${j}` }
+  const nombreFecha = (j: number) => { const es = Array.from(new Set(partidos.filter((p) => p.jornadaNum === j && p.jornada && !/^fecha\s*\d+$/i.test(p.jornada)).map((p) => p.jornada as string))); const e = es.length > 1 && es.some((x) => /^final$/i.test(x)) ? 'Finales' : es[0]; return e ? `${e} (F${j})` : `Fecha ${j}` }
   const gruposJ = grupos.filter((g) => partidos.some((p) => juegaEn(p) === jornada && p.grupo === g.nombre))
   const colorDe = (g: string | null) => COL[Math.max(0, grupos.findIndex((x) => x.nombre === g)) % COL.length]
   const cerrada = cerradas.includes(jornada)
