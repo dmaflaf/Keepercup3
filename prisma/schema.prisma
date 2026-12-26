@@ -248,8 +248,10 @@ model Standing {
 model SorteoPremio {
   id        String   @id @default(cuid())
   nombre    String
-  categoria String   // semanal | mensual | final
+  categoria String   // semanal | mensual | final | global (sorteo en vivo) — final también se sortea en vivo
   periodo   String   @default("") // ej. "Semana 3", "Octubre"
+  orden        Int    @default(0)  // número del premio en el sorteo en vivo (Premio 1, Premio 2…)
+  patrocinador String @default("") // quién lo entrega (ej. MUSCLE HOUSE)
   lugar     String   @default("el bar del complejo")
   activo    Boolean  @default(true)
   numeros   SorteoNumero[]

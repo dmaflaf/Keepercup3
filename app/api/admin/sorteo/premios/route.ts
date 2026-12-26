@@ -10,9 +10,9 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}))
   const nombre = String(b.nombre || '').trim()
   if (!nombre) return NextResponse.json({ ok: false, message: 'Falta el nombre del premio' }, { status: 400 })
-  if (!['semanal', 'mensual', 'final'].includes(b.categoria)) return NextResponse.json({ ok: false, message: 'Categoría inválida' }, { status: 400 })
+  if (!['semanal', 'mensual', 'final', 'global'].includes(b.categoria)) return NextResponse.json({ ok: false, message: 'Categoría inválida' }, { status: 400 })
   const p = await prisma.sorteoPremio.create({
-    data: { nombre, categoria: b.categoria, periodo: String(b.periodo || '').trim(), lugar: String(b.lugar || '').trim() || 'el bar del complejo' },
+    data: { nombre, categoria: b.categoria, periodo: String(b.periodo || '').trim(), lugar: String(b.lugar || '').trim() || 'el bar del complejo', patrocinador: String(b.patrocinador || '').trim().slice(0, 80), orden: Number.isInteger(Number(b.orden)) ? Number(b.orden) : 0 },
   })
   return NextResponse.json({ ok: true, id: p.id })
 }

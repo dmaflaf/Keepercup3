@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import SorteoVivo from './Vivo'
 
 interface Num { id: string; color: string; numero: number; origen: string; estado: string; codigoCobro: string | null; ganador: { nombres: string; correo: string; telefono: string | null } | null }
 interface Premio { id: string; nombre: string; categoria: string; periodo: string; lugar: string; numeros: Num[] }
 interface Cfg { coloresActivos: string[]; rangoMax: number; desde: number; hasta: number; maxPorSemana: number; instagram: string; tiktok: string; rangos: Record<string, { desde: number; hasta: number }> }
 interface ColorEst { color: string; activo: boolean; desde: number; hasta: number; enRango: number; total: number; premiosPendientes: number }
-type Pest = 'boletos' | 'premios' | 'cobrar' | 'tombola' | 'ajustes'
+type Pest = 'vivo' | 'boletos' | 'premios' | 'cobrar' | 'tombola' | 'ajustes'
 
 const inp = 'px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white'
 const btn = 'px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-semibold'
@@ -142,7 +143,7 @@ export default function SorteoAdmin() {
           <a className="underline" href="/api/admin/sorteo/export">Descargar boletos (Excel/CSV)</a>
         </p>
         <nav className="flex flex-wrap gap-2 mb-5 sticky top-0 z-10 bg-slate-900/90 backdrop-blur py-2">
-          {([['boletos', '🎟 Boletos activos'], ['premios', '🎁 Premios'], ['cobrar', '💵 Cobrar'], ['tombola', '🎰 Tómbola'], ['ajustes', '⚙ Ajustes']] as [Pest, string][]).map(([k, t]) => (
+          {([['vivo', '🎤 En vivo'], ['boletos', '🎟 Boletos activos'], ['premios', '🎁 Premios'], ['cobrar', '💵 Cobrar'], ['tombola', '🎰 Tómbola'], ['ajustes', '⚙ Ajustes']] as [Pest, string][]).map(([k, t]) => (
             <button key={k} onClick={() => setPest(k)} className={`px-4 py-2 rounded-lg font-semibold text-sm border ${pest === k ? 'bg-yellow-500 text-black border-yellow-400' : 'bg-slate-800 border-slate-600 hover:bg-slate-700'}`}>{t}</button>))}
         </nav>
         {msg && <div className="bg-slate-700 border border-slate-500 rounded-lg p-3 mb-4 text-sm" onClick={() => setMsg('')}>{msg}</div>}
@@ -181,6 +182,7 @@ export default function SorteoAdmin() {
           </div>
         </>}
 
+        {pest === 'vivo' && <SorteoVivo />}
         {pest === 'premios' && <>
         <section className={sec}>
           <h2 className="text-xl font-bold mb-3">🎁 Premios y números ganadores</h2>

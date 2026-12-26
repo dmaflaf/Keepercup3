@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorteo en vivo · Keeper Cup 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@500;700;900&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#051225; --card:#0F223D; --card2:#0B1B33; --line:rgba(224,232,240,.12); --ink:#F3F6F8; --dim:#93A4B8; --gold:#D9A93A; --gold-ink:#211603; --red:#e0283c; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:radial-gradient(1000px 520px at 50% -12%,#173a6b 0%,#051225 62%); color:var(--ink); font-family:'Work Sans',system-ui,sans-serif; min-height:100vh; }
+  .wrap{ max-width:1180px; margin:0 auto; padding:22px max(16px,4vw) 60px; }
+  a.volver{ color:var(--dim); font-size:14px; text-decoration:none; }
+  header{ display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin:12px 0 22px; }
+  header img{ height:64px; width:auto; }
+  h1{ font:900 clamp(30px,5vw,52px)/1.02 'League Spartan',sans-serif; margin:0; letter-spacing:-.01em; }
+  h1 small{ display:block; font:500 15px 'Work Sans',sans-serif; color:var(--dim); margin-top:6px; letter-spacing:0; }
+  .live{ margin-left:auto; display:none; align-items:center; gap:8px; background:var(--red); color:#fff; font:900 15px 'League Spartan',sans-serif; padding:8px 14px; border-radius:30px; letter-spacing:.04em; }
+  .live i{ width:10px; height:10px; border-radius:50%; background:#fff; animation:lat 1s infinite; }
+  @keyframes lat{ 50%{ opacity:.25 } }
+  h2{ font:900 26px 'League Spartan',sans-serif; margin:30px 0 12px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  h2 span{ font:500 14px 'Work Sans',sans-serif; color:var(--dim); }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr)); gap:14px; }
+  .p{ position:relative; background:linear-gradient(180deg,#12284a,var(--card)); border:1px solid var(--line); border-radius:16px; padding:16px 18px 18px; overflow:hidden; min-height:190px; display:flex; flex-direction:column; }
+  .p .n{ font:900 13px 'League Spartan',sans-serif; color:var(--gold); letter-spacing:.1em; }
+  .p .t{ font:800 21px/1.18 'League Spartan',sans-serif; margin:6px 0 8px; }
+  .p .s{ display:inline-block; align-self:flex-start; background:rgba(217,169,58,.14); border:1px solid rgba(217,169,58,.45); color:#f1cf7c; font:700 13px 'Work Sans',sans-serif; padding:3px 10px; border-radius:20px; }
+  .p .e{ margin-top:auto; padding-top:14px; }
+  .p.pend .e{ color:var(--dim); font-size:14px; }
+  .p.vivo{ border:2px solid var(--red); box-shadow:0 0 0 4px rgba(224,40,60,.18), 0 0 30px rgba(224,40,60,.35); }
+  .p.vivo .e{ display:flex; align-items:center; gap:10px; font:800 16px 'League Spartan',sans-serif; color:#ff8794; }
+  .p.vivo .e i{ width:12px; height:12px; border-radius:50%; background:var(--red); animation:lat 1s infinite; }
+  .p.gan{ border:2px solid var(--gold); background:linear-gradient(180deg,#2a2410,#13233f 60%); }
+  .bol{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .chip{ font:900 13px 'League Spartan',sans-serif; padding:5px 10px; border-radius:6px; letter-spacing:.06em; }
+  .chip.negro{ background:#000; color:#fff; border:1px solid #555; } .chip.rojo{ background:var(--red); color:#fff; }
+  .dig{ display:flex; gap:4px; }
+  .dig b{ width:42px; height:56px; border-radius:8px; background:#0a1526; border:1px solid rgba(217,169,58,.5); display:flex; align-items:center; justify-content:center; font:900 36px 'League Spartan',sans-serif; color:var(--gold); }
+  .nom{ margin-top:10px; font:800 19px 'League Spartan',sans-serif; }
+  .nom small{ display:block; font:500 13px 'Work Sans',sans-serif; color:var(--dim); margin-top:2px; }
+  .nuevo .dig b{ animation:gira .9s cubic-bezier(.2,.8,.2,1) both; }
+  .nuevo .dig b:nth-child(2){ animation-delay:.15s } .nuevo .dig b:nth-child(3){ animation-delay:.3s } .nuevo .dig b:nth-child(4){ animation-delay:.45s }
+  @keyframes gira{ from{ transform:rotateX(90deg); opacity:0 } to{ transform:none; opacity:1 } }
+  .nuevo{ animation:brillo 2.4s ease-out; }
+  @keyframes brillo{ 0%{ box-shadow:0 0 0 0 rgba(217,169,58,.9) } 100%{ box-shadow:0 0 0 22px rgba(217,169,58,0) } }
+  .vacio{ color:var(--dim); background:var(--card2); border:1px dashed var(--line); border-radius:14px; padding:20px; }
+  .pie{ color:var(--dim); font-size:13px; margin-top:30px; line-height:1.6; }
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="volver" href="/">← Keeper Cup</a>
+  <header>
+    <img src="logo-kc3.png" alt="Keeper Cup 3">
+    <h1>Sorteo en vivo<small>Los ganadores aparecen aquí apenas sale el boleto del ánfora.</small></h1>
+    <span class="live" id="live"><i></i>EN VIVO</span>
+  </header>
+  <div id="cont"><p class="vacio">Cargando premios…</p></div>
+  <p class="pie">Para reclamar tu premio presenta tu <b>boleto físico</b> con el mismo color y número, y tu cédula. Si registraste el boleto en la web, también te aparece en <a href="keeper-cup-sorteo.html" style="color:var(--gold)">la página del sorteo</a> con tu código de cobro.</p>
+</div>
+<script>
+{
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const GR = [['global', 'Premios globales'], ['final', 'Premios de la Gran Final']];
+  let antes = null; // ganadores ya mostrados (para animar solo los nuevos)
+  function tarjeta(p, nuevos) {
+    const cab = `<div class="n">PREMIO ${esc(p.orden || '')}</div><div class="t">${esc(p.nombre)}</div>${p.patrocinador ? `<span class="s">${esc(p.patrocinador)}</span>` : ''}`;
+    if (p.estado === 'ganado') {
+      const g = p.ganadores[0];
+      return `<div class="p gan${nuevos.has(p.id) ? ' nuevo' : ''}">${cab}<div class="e"><div class="bol"><span class="chip ${esc(g.color)}">${esc(g.color.toUpperCase())}</span><span class="dig">${[...g.numero].map((x) => `<b>${esc(x)}</b>`).join('')}</span></div><div class="nom">🏆 ${g.nombre ? esc(g.nombre) : 'Boleto ganador'}<small>${g.nombre ? (g.club ? 'Hincha de ' + esc(g.club) : 'Ganador del premio') : 'Si tienes este boleto, acércate a la mesa del sorteo'}</small></div></div></div>`;
+    }
+    if (p.estado === 'sorteando') return `<div class="p vivo">${cab}<div class="e"><i></i>Sorteando ahora… sacando el boleto del ánfora</div></div>`;
+    return `<div class="p pend">${cab}<div class="e">Por sortear</div></div>`;
+  }
+  async function cargar() {
+    let d; try { d = await fetch('/api/sorteo/vivo', { cache: 'no-store' }).then((r) => r.json()); } catch { return; }
+    if (!d || !d.ok) return;
+    const ganados = new Set(d.premios.filter((p) => p.estado === 'ganado').map((p) => p.id));
+    const nuevos = antes ? new Set([...ganados].filter((x) => !antes.has(x))) : new Set();
+    antes = ganados;
+    document.getElementById('live').style.display = d.enVivo ? 'inline-flex' : 'none';
+    const html = GR.map(([g, t]) => { const l = d.premios.filter((p) => p.grupo === g); if (!l.length) return ''; return `<h2>${t} <span>${l.filter((p) => p.estado === 'ganado').length} de ${l.length} sorteados</span></h2><div class="grid">${l.map((p) => tarjeta(p, nuevos)).join('')}</div>`; }).join('');
+    document.getElementById('cont').innerHTML = html || '<p class="vacio">Pronto publicaremos los premios del sorteo.</p>';
+  }
+  cargar();
+  setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 3000);
+}
+</script>
+</body>
+</html>
