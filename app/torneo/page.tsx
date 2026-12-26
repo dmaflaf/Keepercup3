@@ -43,6 +43,10 @@ export default function TorneoPublico() {
   const ultimaFecha = Math.max(0, ...finalizados.map((p) => p.jornadaNum))
   const ultimos = (deHoy.length ? deHoy : finalizados.filter((p) => p.jornadaNum === ultimaFecha)).sort((a, b) => `${b.fecha || ''} ${b.hora || ''}`.localeCompare(`${a.fecha || ''} ${a.hora || ''}`))
   const tituloUltimos = deHoy.length ? 'Resultados de hoy' : `Últimos resultados · ${etiquetaJornada(finalizados.filter((p) => p.jornadaNum === ultimaFecha))}`
+  // Finales: Gran Final y 3.er puesto de cada copa, arriba de todo (horario antes de jugarse, resultado después)
+  const copaFase = new Map((d?.fases || []).map((f) => [f.id, copaDe(f.nombre)]))
+  const finales = (d?.partidos || []).filter((p) => /^(final|tercer puesto)$/i.test(p.jornada || '') && copaFase.get(p.faseId))
+    .sort((a, b) => (copaFase.get(a.faseId) === 'Copa Oro' ? 0 : 1) - (copaFase.get(b.faseId) === 'Copa Oro' ? 0 : 1) || (/^final$/i.test(a.jornada) ? 0 : 1) - (/^final$/i.test(b.jornada) ? 0 : 1))
   const fecha = (f: string | null) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Por definir')
 
   return (
@@ -66,13 +70,34 @@ export default function TorneoPublico() {
                 <span style={{ fontSize: 13, opacity: 0.9 }}>Ver partido y eventos ›</span>
               </a>
             ))}
+            {finales.length > 0 && (
+              <div style={{ ...card, marginTop: 14, padding: 12, border: '2px solid #D9A93A', background: 'linear-gradient(180deg,#132a4a,#0F223D)' }}>
+                <h3 style={{ ...h3, fontSize: 17 }}>🏆 {finales.every((p) => p.estado === 'finalizado') ? 'Así terminaron las Finales' : '¡Llegamos a las Finales!'} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 12 }}>· {finales.filter((p) => p.estado === 'finalizado').length} de {finales.length} jugados</span></h3>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 8 }}>
+                  {finales.map((p) => {
+                    const fin = p.estado === 'finalizado', vivo = !fin && p.estado !== 'suspendido' && !!p.periodo && !['previo', 'fin'].includes(p.periodo)
+                    const gran = /^final$/i.test(p.jornada)
+                    return (
+                      <a key={p.id} href={vivo ? `/torneo/vivo/${p.id}` : `/torneo/partido/${p.id}`} style={{ display: 'block', background: '#0B1B33', border: '1px solid ' + (gran ? 'rgba(217,169,58,.6)' : '#1f3150'), borderRadius: 10, padding: '9px 10px', color: '#F3F6F8', textDecoration: 'none' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, fontWeight: 800, color: '#D9A93A', marginBottom: 6 }}><span>{gran ? '🏆 Gran Final' : '🥉 3.er y 4.º puesto'} · {copaFase.get(p.faseId)}</span>{vivo && <span style={{ color: '#ff5a6a' }}>● EN VIVO</span>}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5 }}>
+                          <span style={{ flex: 1, textAlign: 'right', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>{p.local}<Escudo id={p.localId} nombre={p.local} tam={26} /></span>
+                          <b style={{ minWidth: 58, textAlign: 'center', color: '#D9A93A', fontSize: fin || vivo ? 18 : 16 }}>{fin || vivo ? `${p.golesLocal ?? 0}-${p.golesVisitante ?? 0}` : p.hora || 'vs'}</b>
+                          <span style={{ flex: 1, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}><Escudo id={p.visitanteId} nombre={p.visitante} tam={26} />{p.visitante}</span>
+                        </div>
+                        <div style={{ textAlign: 'center', color: '#93A4B8', fontSize: 12, marginTop: 5 }}>{fin ? (p.penalesLocal != null ? `Penales ${p.penalesLocal}-${p.penalesVisitante} · ` : '') + 'Terminado' : `${fecha(p.fecha)}${p.escenario ? ' · ' + p.escenario : ''}`}</div>
+                      </a>)
+                  })}
+                </div>
+              </div>
+            )}
             {ultimos.length > 0 && (
               <div style={{ ...card, marginTop: 14, padding: 12 }}>
                 <h3 style={{ ...h3, fontSize: 15 }}>{tituloUltimos} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 12 }}>· {ultimos.length} partido(s)</span></h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(250px,1fr))', gap: 8 }}>
                   {ultimos.map((p) => (
                     <a key={p.id} href={`/torneo/partido/${p.id}`} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#0B1B33', borderRadius: 8, padding: '8px 10px', color: '#F3F6F8', textDecoration: 'none', fontSize: 13 }}>
-                      <span style={{ flex: 1, textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>{p.local}<Escudo id={p.localId} nombre={p.local} tam={18} /></span><b style={{ color: '#D9A93A', minWidth: 44, textAlign: 'center' }}>{p.golesLocal}-{p.golesVisitante}</b><span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}><Escudo id={p.visitanteId} nombre={p.visitante} tam={18} />{p.visitante}</span><span style={{ color: '#93A4B8' }}>›</span>
+                      <span style={{ flex: 1, textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>{p.local}<Escudo id={p.localId} nombre={p.local} tam={18} /></span><b style={{ color: '#D9A93A', minWidth: 44, textAlign: 'center' }}>{p.golesLocal}-{p.golesVisitante}{p.penalesLocal != null && <small style={{ display: 'block', fontSize: 10.5, color: '#93A4B8', fontWeight: 600 }}>pen. {p.penalesLocal}-{p.penalesVisitante}</small>}</b><span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}><Escudo id={p.visitanteId} nombre={p.visitante} tam={18} />{p.visitante}</span><span style={{ color: '#93A4B8' }}>›</span>
                     </a>
                   ))}
                 </div>
