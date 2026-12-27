@@ -47,6 +47,7 @@ export default function TorneoPublico() {
   const copaFase = new Map((d?.fases || []).map((f) => [f.id, copaDe(f.nombre)]))
   const finales = (d?.partidos || []).filter((p) => /^(final|tercer puesto)$/i.test(p.jornada || '') && copaFase.get(p.faseId))
     .sort((a, b) => (copaFase.get(a.faseId) === 'Copa Oro' ? 0 : 1) - (copaFase.get(b.faseId) === 'Copa Oro' ? 0 : 1) || (/^final$/i.test(a.jornada) ? 0 : 1) - (/^final$/i.test(b.jornada) ? 0 : 1))
+  const podios = (['Copa Oro', 'Copa Plata'] as const).map((copa) => podioDe(copa, finales.filter((p) => copaFase.get(p.faseId) === copa))).filter((x): x is Podio => !!x)
   const fecha = (f: string | null) => (f ? new Date(f + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Por definir')
 
   return (
@@ -70,6 +71,7 @@ export default function TorneoPublico() {
                 <span style={{ fontSize: 13, opacity: 0.9 }}>Ver partido y eventos ›</span>
               </a>
             ))}
+            {podios.length > 0 && <Campeones podios={podios} />}
             {finales.length > 0 && (
               <div style={{ ...card, marginTop: 14, padding: 12, border: '2px solid #D9A93A', background: 'linear-gradient(180deg,#132a4a,#0F223D)' }}>
                 <h3 style={{ ...h3, fontSize: 17 }}>🏆 {finales.every((p) => p.estado === 'finalizado') ? 'Así terminaron las Finales' : '¡Llegamos a las Finales!'} <span style={{ color: '#93A4B8', fontWeight: 400, fontSize: 12 }}>· {finales.filter((p) => p.estado === 'finalizado').length} de {finales.length} jugados</span></h3>
@@ -230,6 +232,7 @@ export default function TorneoPublico() {
               </>)
             })()}
 
+            {tab === 'Finales' && podios.length > 0 && <Campeones podios={podios} />}
             {tab === 'Finales' && <Llaves llaves={d.llaves || []} fichajes={d.fichajes || []} clasificados={d.clasificadosFichaje || []} cupos={d.cuposFichaje || 2} />}
 
             {tab === 'Estadísticas' && d.estadisticas && (
@@ -508,6 +511,53 @@ function codigo(nombre: string) {
   return sin(p.slice(0, 3).map((x) => x[0]).join('')).toUpperCase()
 }
 const origenCorto = (o: string) => o.replace('Ganador ', 'G.').replace('Perdedor ', 'P.').replace(/1\.º Grupo (\d)/, '1.$1').replace(/2\.º Grupo (\d)/, '2.$1')
+
+// ── Campeones: cuando termina la Gran Final de una copa, su podio (campeón, subcampeón, 3.º y 4.º) ──
+interface Podio { copa: string; lugares: { puesto: string; teamId: string; nombre: string }[] }
+function ganadorDe(p: Partido): 'l' | 'v' | null {
+  if (p.estado !== 'finalizado') return null
+  const gl = p.golesLocal ?? 0, gv = p.golesVisitante ?? 0
+  if (gl !== gv) return gl > gv ? 'l' : 'v'
+  if (p.penalesLocal != null && p.penalesVisitante != null && p.penalesLocal !== p.penalesVisitante) return p.penalesLocal > p.penalesVisitante ? 'l' : 'v'
+  return null
+}
+function podioDe(copa: string, ps: Partido[]): Podio | null {
+  const F = ps.find((p) => /^final$/i.test(p.jornada)), T = ps.find((p) => /tercer/i.test(p.jornada))
+  const wf = F && ganadorDe(F)
+  if (!F || !wf) return null
+  const eq = (p: Partido, lado: 'l' | 'v') => ({ teamId: lado === 'l' ? p.localId : p.visitanteId, nombre: lado === 'l' ? p.local : p.visitante })
+  const lugares = [{ puesto: 'Campeón', ...eq(F, wf) }, { puesto: 'Subcampeón', ...eq(F, wf === 'l' ? 'v' : 'l') }]
+  const wt = T && ganadorDe(T)
+  if (T && wt) lugares.push({ puesto: '3.er lugar', ...eq(T, wt) }, { puesto: '4.º lugar', ...eq(T, wt === 'l' ? 'v' : 'l') })
+  return { copa, lugares }
+}
+function Campeones({ podios }: { podios: Podio[] }) {
+  return (
+    <div style={{ marginTop: 14, marginBottom: 14, border: '2px solid #D9A93A', borderRadius: 16, padding: '16px 14px', background: 'radial-gradient(600px 220px at 50% 0%, rgba(217,169,58,.28), transparent 70%), linear-gradient(180deg,#1d2a3f,#0F223D)' }}>
+      <div style={{ textAlign: 'center', marginBottom: 12 }}>
+        <div style={{ display: 'inline-block', background: '#D9A93A', color: '#211603', fontWeight: 900, fontSize: 12, letterSpacing: '.08em', padding: '3px 12px', borderRadius: 20 }}>KEEPER CUP 3</div>
+        <div style={{ fontSize: 30, fontWeight: 900, lineHeight: 1.05, marginTop: 8 }}>{podios.length > 1 ? '¡Tenemos campeones!' : `¡Campeón ${podios[0].copa}!`}</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 12 }}>
+        {podios.map((pd) => {
+          const [c, ...resto] = pd.lugares
+          return (
+            <div key={pd.copa} style={{ background: 'rgba(5,18,37,.55)', border: '1px solid rgba(217,169,58,.45)', borderRadius: 14, padding: 14, textAlign: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><Trofeo copa={pd.copa} alto={70} /><div style={{ textAlign: 'left' }}><div style={{ fontWeight: 900, fontSize: 18 }}>{pd.copa}</div><div style={{ color: '#93A4B8', fontSize: 12 }}>{pd.copa === 'Copa Oro' ? 'Trofeo Keeper Cup' : 'Posturalli Cup'}</div></div></div>
+              <a href={`/torneo/club/${c.teamId}`} style={{ display: 'block', textDecoration: 'none', color: '#F3F6F8', margin: '12px 0 4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'center' }}><Escudo id={c.teamId} nombre={c.nombre} tam={84} /></div>
+                <div style={{ color: '#D9A93A', fontWeight: 900, fontSize: 13, letterSpacing: '.06em', marginTop: 8 }}>🏆 CAMPEÓN</div>
+                <div style={{ fontWeight: 900, fontSize: 26, lineHeight: 1.1 }}>{c.nombre}</div>
+              </a>
+              {resto.map((l, i) => (
+                <a key={l.puesto} href={`/torneo/club/${l.teamId}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 4px', borderTop: '1px solid #1f3150', marginTop: i ? 0 : 8, color: '#F3F6F8', textDecoration: 'none', fontSize: 14 }}>
+                  <span style={{ width: 22 }}>{['🥈', '🥉', '4.º'][i]}</span><Escudo id={l.teamId} nombre={l.nombre} tam={24} /><b style={{ flex: 1, textAlign: 'left' }}>{l.nombre}</b><span style={{ color: '#93A4B8', fontSize: 12 }}>{l.puesto}</span>
+                </a>))}
+            </div>)
+        })}
+      </div>
+    </div>)
+}
 
 function Trofeo({ copa, alto }: { copa: string; alto: number }) {
   // eslint-disable-next-line @next/next/no-img-element
