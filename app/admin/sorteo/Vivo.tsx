@@ -29,7 +29,7 @@ export default function SorteoVivo() {
     setMsg(r.ok ? `Premio ${orden} creado` : r.message); if (r.ok) setNp({ ...np, nombre: '', patrocinador: '' }); cargar()
   }
   const borrar = async (p: PV) => { if (!window.confirm(`¿Borrar «${p.nombre}»?`)) return; const r = await api('/api/admin/sorteo/premios?id=' + p.id, undefined, 'DELETE'); setMsg(r.ok ? 'Borrado' : r.message); cargar() }
-  const accion = async (b: Record<string, unknown>, pregunta?: string) => { if (pregunta && !window.confirm(pregunta)) return null; const r = await api('/api/admin/sorteo/vivo', b); if (!r.ok) setMsg(r.message); else setMsg(''); cargar(); return r }
+  const accion = async (b: Record<string, unknown>, pregunta?: string) => { if (pregunta && !window.confirm(pregunta)) return null; const r = await api('/api/admin/sorteo/vivo', b); if (!r.ok) { setMsg(r.message); window.alert(r.message || 'No se pudo') } else setMsg(''); cargar(); return r }
   const n = (id: string) => num[id] || { color: 'negro', numero: '' }
   const buscar = async (p: PV) => { const r = await accion({ accion: 'buscar', premioId: p.id, color: n(p.id).color, numero: Number(n(p.id).numero) }); if (r?.ok) setChk({ ...chk, [p.id]: r }) }
   const publicar = async (p: PV) => {

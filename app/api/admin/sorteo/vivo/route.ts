@@ -51,7 +51,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, codigoCobro: n.codigoCobro })
   }
   if (accion === 'deshacer') {
-    const r = await prisma.sorteoNumero.deleteMany({ where: { premioId: premio.id, origen: 'vivo', estado: 'ganado' } })
+    // Quita al ganador publicado (en vivo o sacado en la tómbola) mientras no se haya entregado el premio
+    const r = await prisma.sorteoNumero.deleteMany({ where: { premioId: premio.id, estado: 'ganado', origen: { in: ['vivo', 'tombola'] } } })
     if (!r.count) return falla('No hay ganador para deshacer (o ya se entregó el premio).')
     return NextResponse.json({ ok: true })
   }
