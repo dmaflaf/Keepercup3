@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { esColor, exigirAdmin, generarCodigo } from '@/lib/sorteo'
-import { premiosVivo, ponerEnVivo, pad4 } from '@/lib/sorteo-vivo'
+import { premiosVivo, ponerEnVivo, pad4, pantallaVisible, ponerPantalla } from '@/lib/sorteo-vivo'
 
 export const dynamic = 'force-dynamic'
 const falla = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status })
@@ -9,9 +9,9 @@ const falla = (message: string, status = 400) => NextResponse.json({ ok: false, 
 // Sorteo en vivo (solo administrador)
 export async function GET() {
   const no = await exigirAdmin(); if (no) return no
-  const { ps, vivo } = await premiosVivo()
+  const [{ ps, vivo }, visible] = await Promise.all([premiosVivo(), pantallaVisible()])
   return NextResponse.json({
-    ok: true, enVivo: vivo,
+    ok: true, enVivo: vivo, visible,
     premios: ps.map((p) => ({
       id: p.id, orden: p.orden, nombre: p.nombre, patrocinador: p.patrocinador, grupo: p.categoria, lugar: p.lugar,
       ganadores: p.numeros.map((n) => ({ id: n.id, boleto: `${n.color.toUpperCase()} ${pad4(n.numero)}`, estado: n.estado, codigoCobro: n.codigoCobro, nombres: n.boleto?.nombres || null, telefono: n.boleto?.telefono || null, registrado: !!n.boleto })),
@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>
   const accion = String(b.accion || '')
   if (accion === 'detener') { await ponerEnVivo(null); return NextResponse.json({ ok: true }) }
+  if (accion === 'pantalla') { await ponerPantalla(b.visible === true); return NextResponse.json({ ok: true }) }
   const premio = await prisma.sorteoPremio.findUnique({ where: { id: String(b.premioId || '') }, include: { numeros: { where: { estado: { not: 'pendiente' } } } } })
   if (!premio) return falla('Premio no encontrado', 404)
 

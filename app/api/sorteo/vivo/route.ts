@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server'
-import { premiosVivo, nombreCorto, pad4 } from '@/lib/sorteo-vivo'
+import { premiosVivo, nombreCorto, pad4, pantallaVisible } from '@/lib/sorteo-vivo'
 
 export const dynamic = 'force-dynamic'
 
 // Público: premios del sorteo en vivo y sus ganadores (solo nombre corto y boleto; nada de teléfonos ni correos)
 export async function GET() {
   try {
+    if (!(await pantallaVisible())) return NextResponse.json({ ok: true, oculto: true, enVivo: null, premios: [] }, { headers: { 'Cache-Control': 'public, s-maxage=2, stale-while-revalidate=5' } })
     const { ps, vivo } = await premiosVivo()
     return NextResponse.json({
       ok: true, enVivo: vivo,

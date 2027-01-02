@@ -13,7 +13,7 @@ async function api(url: string, body?: unknown, method = 'POST') {
 }
 
 export default function SorteoVivo() {
-  const [d, setD] = useState<{ enVivo: string | null; premios: PV[] } | null>(null)
+  const [d, setD] = useState<{ enVivo: string | null; visible: boolean; premios: PV[] } | null>(null)
   const [msg, setMsg] = useState('')
   const [np, setNp] = useState({ grupo: 'global', nombre: '', patrocinador: '', lugar: '' })
   const [num, setNum] = useState<Record<string, { color: string; numero: string }>>({})
@@ -43,7 +43,11 @@ export default function SorteoVivo() {
     <section className="bg-slate-800 border border-slate-700 rounded-xl p-6 mb-6">
       <div className="flex flex-wrap items-center gap-3 mb-2">
         <h2 className="text-xl font-bold">🎤 Sorteo en vivo</h2>
-        <a href="/sorteo-en-vivo.html" target="_blank" className="ml-auto px-4 py-2 bg-yellow-500 text-black rounded-lg font-semibold">Abrir pantalla pública ↗</a>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${d.visible ? 'bg-green-700' : 'bg-slate-600'}`}>Pantalla pública: {d.visible ? 'VISIBLE' : 'OCULTA'}</span>
+          <button className={btn + ' ' + (d.visible ? 'bg-slate-600 hover:bg-slate-500' : 'bg-green-600 hover:bg-green-500')} onClick={() => accion({ accion: 'pantalla', visible: !d.visible }, d.visible ? '¿Ocultar la pantalla pública? Mostrará solo «Próximamente».' : '¿Mostrar la pantalla pública? Se verán los premios y los ganadores publicados.')}>{d.visible ? 'Ocultar' : 'Mostrar al público'}</button>
+          <a href="/sorteo-en-vivo.html" target="_blank" className="px-4 py-2 bg-yellow-500 text-black rounded-lg font-semibold">Abrir pantalla ↗</a>
+        </span>
       </div>
       <p className="text-slate-400 text-sm mb-4">Así funciona en el evento: <b>1)</b> toca <b>«Empezar»</b> en el premio: la página pública muestra «Sorteando ahora». <b>2)</b> Saca el boleto del ánfora y escribe su color y número. <b>3)</b> <b>«Revisar»</b> te dice si está registrado en la web y a nombre de quién. <b>4)</b> <b>«Publicar ganador»</b>: aparece al instante en la pantalla. Si te equivocas, <b>«Deshacer»</b>.</p>
       <div className="grid md:grid-cols-6 gap-2">

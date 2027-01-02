@@ -77,6 +77,7 @@
   async function cargar() {
     let d; try { d = await fetch('/api/sorteo/vivo', { cache: 'no-store' }).then((r) => r.json()); } catch { return; }
     if (!d || !d.ok) return;
+    if (d.oculto) { document.getElementById('live').style.display = 'none'; document.getElementById('cont').innerHTML = '<p class="vacio">Próximamente.</p>'; antes = null; return; }
     const ganados = new Set(d.premios.filter((p) => p.estado === 'ganado').map((p) => p.id));
     const nuevos = antes ? new Set([...ganados].filter((x) => !antes.has(x))) : new Set();
     antes = ganados;

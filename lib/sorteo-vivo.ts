@@ -23,6 +23,15 @@ export async function ponerEnVivo(premioId: string | null) {
   else await prisma.sorteoConfig.upsert({ where: { key: CLAVE }, create: { key: CLAVE, value: premioId }, update: { value: premioId } })
 }
 
+// La pantalla pública solo muestra algo cuando el administrador la enciende (por defecto, oculta)
+const CLAVE_PUB = 'vivo:publico'
+export async function pantallaVisible(): Promise<boolean> {
+  return (await prisma.sorteoConfig.findUnique({ where: { key: CLAVE_PUB } }))?.value === '1'
+}
+export async function ponerPantalla(visible: boolean) {
+  await prisma.sorteoConfig.upsert({ where: { key: CLAVE_PUB }, create: { key: CLAVE_PUB, value: visible ? '1' : '0' }, update: { value: visible ? '1' : '0' } })
+}
+
 export async function premiosVivo() {
   const [ps, vivo] = await Promise.all([
     prisma.sorteoPremio.findMany({
